@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Premium Quoter Engine 🚀</title>
+<style>
+:root{--bg:#0a0a0f;--card:#13131a;--inp:#1a1a24;--bd:#252535;--tx:#e0e0e8;--mu:#808090;--ac:#6366f1;--ah:#818cf8;--rd:#ef4444;--gr:#22c55e;--r:12px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh}
+.app{max-width:720px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:24px}
+h1{font-size:1.75rem;font-weight:700;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}
+h1 span{font-size:.8rem;font-weight:400;background:var(--card);padding:4px 10px;border-radius:20px;color:var(--ac);border:1px solid var(--bd)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:var(--r);padding:20px}
+.card-title{font-size:.85rem;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:.05em;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:.8rem;font-weight:500;color:var(--mu)}
+.field input,.field textarea,.field select{background:var(--inp);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;color:var(--tx);font-size:.9rem;font-family:inherit;resize:vertical;transition:border-color .2s}
+.field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--ac)}
+.field textarea{min-height:80px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;border:none;border-radius:8px;font-size:.95rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-primary{background:var(--ac);color:#fff;width:100%}
+.btn-primary:hover{background:var(--ah);transform:translateY(-1px)}
+.btn-danger{background:transparent;color:var(--rd);border:1px solid var(--rd);padding:8px 16px;font-size:.85rem}
+.btn-danger:hover{background:var(--rd);color:#fff}
+.preview-wrapper{position:relative;text-align:center;min-height:100px;display:flex;align-items:center;justify-content:center}
+.preview-wrapper img{max-width:100%;border-radius:8px}
+.placeholder{color:var(--mu);font-size:.9rem}
+.toast{position:fixed;bottom:20px;right:20px;background:var(--card);border:1px solid var(--bd);padding:12px 20px;border-radius:8px;font-size:.85rem;box-shadow:0 8px 32px rgba(0,0,0,.4);z-index:100;animation:su .3s ease}
+@keyframes su{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.spinner{width:24px;height:24px;border:3px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.flex-row{display:flex;gap:12px;align-items:center}
+@media(max-width:500px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>🔥 Premium Quoter Engine <span>Go+MTProto</span></h1>
+<div class="card">
+<div class="card-title">✏️ Single Message</div>
+<div class="grid">
+<div class="field"><label>First Name</label><input type="text" id="fn" placeholder="John"></div>
+<div class="field"><label>Last Name</label><input type="text" id="ln" placeholder="Doe"></div>
+</div>
+<div class="field" style="margin-top:12px"><label>Message Content</label><textarea id="msg" placeholder="Your message here..."></textarea></div>
+<div class="grid" style="margin-top:12px">
+<div class="field"><label>Name Color (0-9)</label><input type="number" id="nc" value="0" min="0" max="9"></div>
+<div class="field"><label>Emoji Provider</label><select id="ep">
+<option value="apple">🍎 Apple</option><option value="google">🤖 Google</option>
+<option value="twitter">🐦 Twitter</option><option value="facebook">📘 Facebook</option>
+<option value="microsoft">🪟 Microsoft</option><option value="samsung">📱 Samsung</option>
+<option value="whatsapp">💬 WhatsApp</option><option value="openmoji">🎨 OpenMoji</option>
+<option value="emojione">✨ EmojiOne</option></select></div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="field"><label>Reply From</label><input type="text" id="rs" placeholder="Reply sender"></div>
+<div class="field"><label>Reply Message</label><input type="text" id="rm" placeholder="Reply text"></div>
+</div>
+<button class="btn btn-primary" id="gb" onclick="gen()">🚀 Generate Sticker</button>
+</div>
+<div class="card">
+<div class="card-title">📸 Preview</div><div class="preview-wrapper" id="pv"><span class="placeholder">Generated image will appear here</span></div>
+</div>
+<div class="card">
+<div class="card-title">🔒 Git Pull Update</div>
+<div class="flex-row">
+<input type="password" id="upwd" placeholder="Update password" style="flex:1;background:var(--inp);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;color:var(--tx);font-size:.9rem">
+<button class="btn btn-danger" onclick="upd()">Pull &amp; Restart</button></div>
+</div>
+</div>
+<script>
+async function gen(){
+  const b=document.getElementById('gb'),pv=document.getElementById('pv');
+  b.disabled=true;b.innerHTML='<div class="spinner"></div> Generating...';pv.innerHTML='<div class="spinner"></div>';
+  const body={firstName:document.getElementById('fn').value||'User',lastName:document.getElementById('ln').value||'',
+    message:document.getElementById('msg').value||'Hello!',nameColorId:parseInt(document.getElementById('nc').value)||0,
+    emojiProvider:document.getElementById('ep').value,replySender:document.getElementById('rs').value||null,
+    replyMessage:document.getElementById('rm').value||null,webp:true};
+  try{
+    const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok){const e=await r.json().catch(()=>({error:'Unknown'}));throw new Error(e.error||e.detail||'Failed')}
+    const bl=await r.blob();pv.innerHTML=`<img src="${URL.createObjectURL(bl)}" alt="">`;toast('✅ Sticker generated!');
+  }catch(e){pv.innerHTML=`<span class="placeholder" style="color:var(--rd)">❌ ${e.message}</span>`}
+  finally{b.disabled=false;b.innerHTML='🚀 Generate Sticker'}
+}
+async function upd(){
+  const p=document.getElementById('upwd').value;if(!p)return toast('⚠️ Enter password');
+  try{
+    const r=await fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p})});
+    const d=await r.json();toast(r.ok?'✅ '+d.message:'❌ '+(d.error||'Failed'));
+  }catch(e){toast('❌ '+e.message)}
+}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),3000)}
+</script>
+</body>
+</html>

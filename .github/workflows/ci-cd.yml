@@ -1,0 +1,183 @@
+name: CI/CD — Binary Release + Docker Publish
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Release version (e.g. v1.0.0)'
+        required: true
+        default: 'v0.1.0'
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  attestations: write
+
+jobs:
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 1. Build cross-platform Go binaries
+  # ═══════════════════════════════════════════════════════════════════════
+  build-binaries:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        goos:  [linux, darwin, windows]
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Build binary
+        env:
+          GOOS:   ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p dist
+          EXT=""
+          [ "$GOOS" = "windows" ] && EXT=".exe"
+          NAME="quotlylite-${GOOS}-${GOARCH}${EXT}"
+          CGO_ENABLED=0 go build \
+            -ldflags="-s -w -X main.version=${GITHUB_REF_NAME:-${{ inputs.release_version }}}" \
+            -o "dist/${NAME}" .
+          sha256sum "dist/${NAME}" > "dist/${NAME}.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 2. Publish GitHub Release with all binaries
+  # ═══════════════════════════════════════════════════════════════════════
+  github-release:
+    needs: build-binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist/
+          merge-multiple: true
+
+      - name: Show artifacts
+        run: ls -lh dist/
+
+      - name: Create SHA256SUMS
+        run: |
+          cd dist
+          cat *.sha256 > SHA256SUMS
+          rm -f *.sha256
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name || inputs.release_version }}
+          name: Release ${{ github.ref_name || inputs.release_version }}
+          body: |
+            ## QuotlyLite API — Go Edition (MTProto)
+
+            ### 🚀 Quick Start
+            ```bash
+            # Download your platform binary
+            # Linux/macOS:
+            chmod +x quotlylite-linux-amd64
+            export BOT_TOKEN="..." TG_API_ID="..." TG_API_HASH="..."
+            ./quotlylite-linux-amd64
+            # → http://localhost:7860
+            ```
+
+            ### 📦 Docker
+            ```bash
+            docker pull ghcr.io/${{ github.repository }}:latest
+            docker run --rm -p 7860:7860 \
+              -e BOT_TOKEN="..." \
+              -e TG_API_ID="..." \
+              -e TG_API_HASH="..." \
+              ghcr.io/${{ github.repository }}:latest
+            ```
+
+            ### ⚙️ Runtime Environment Variables
+            | Variable | Required | Description |
+            |---|---|---|
+            | `BOT_TOKEN` | ✅ | Telegram bot token |
+            | `TG_API_ID` | ✅ | Telegram API ID |
+            | `TG_API_HASH` | ✅ | Telegram API hash |
+            | `PORT` | — | Listen port (default 7860) |
+            | `UPDATE_PASSWORD` | — | Protect /api/update endpoint |
+
+            ### 📋 Files
+            | File | Platform |
+            |---|---|
+            | `quotlylite-linux-amd64` | Linux x86_64 |
+            | `quotlylite-linux-arm64` | Linux ARM64 |
+            | `quotlylite-darwin-amd64` | macOS Intel |
+            | `quotlylite-darwin-arm64` | macOS Apple Silicon |
+            | `quotlylite-windows-amd64.exe` | Windows x64 |
+            | `quotlylite-windows-arm64.exe` | Windows ARM64 |
+          files: dist/*
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+
+  # ═══════════════════════════════════════════════════════════════════════
+  # 3. Build & push Docker image to GHCR (runtime env only, no build args)
+  # ═══════════════════════════════════════════════════════════════════════
+  docker-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' || true }}
+            type=sha,prefix=
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # NO build-args — every secret is a runtime env variable
+
+      - name: Sign image
+        uses: sigstore/cosign-installer@v3.5.0
+        with:
+          cosign-release: 'v2.2.4'
+
+      - run: |
+          cosign sign --yes \
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.push.outputs.digest }}

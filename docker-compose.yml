@@ -1,0 +1,26 @@
+version: "3.9"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# All environment variables are RUNTIME ONLY — nothing baked at build time.
+# Set these in a .env file or pass via your orchestrator.
+# ═══════════════════════════════════════════════════════════════════════════
+
+services:
+  quotlylite:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/alexainc/quotlyliteapi-go:latest
+    container_name: quotlylite-go
+    ports:
+      - "7860:7860"
+    environment:
+      # ── Required ──────────────────────────────────────────────────────
+      - BOT_TOKEN=${BOT_TOKEN}
+      - TG_API_ID=${TG_API_ID}
+      - TG_API_HASH=${TG_API_HASH}
+      # ── Optional ──────────────────────────────────────────────────────
+      - PORT=${PORT:-7860}
+      - UPDATE_PASSWORD=${UPDATE_PASSWORD:-}
+    restart: unless-stopped
+    shm_size: "256mb"
