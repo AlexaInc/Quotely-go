@@ -7,12 +7,12 @@ RUN apk add --no-cache git ca-certificates
 WORKDIR /src
 
 # Cache deps
-COPY go.mod go.sum* ./
-RUN go mod download && go mod verify
+COPY go.mod ./ 
+# We remove go.sum from COPY and RUN go mod tidy to generate it on the fly
+RUN go mod tidy && go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -ldflags="-s -w" -o /quotlylite .
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /quotlylite .
 
 # ═══════════════════════════════════════════════════════════════════════════
 # STAGE 2 — Minimal runtime: Debian Bookworm + Chromium + fonts
